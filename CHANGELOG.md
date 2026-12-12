@@ -9,6 +9,13 @@ This project follows a simple semantic versioning structure:
 
 ---
 
+## [1.2.1] - 2026-12-12
+
+### Fixed
+- **Saving an NPC failed on plain-http / LAN installs:** `createNpc()` called `crypto.randomUUID()`, which browsers only expose in a secure context (HTTPS or `localhost`). SillyTavern served over `http://<lan-ip>:8000` (phone, Termux, another machine) hit `Save failed: crypto.randomUUID is not a function` on every new NPC and on scanner-created NPCs. New `generateUuid()` helper tries `crypto.randomUUID()`, then builds a spec-compliant UUID v4 from `crypto.getRandomValues()` (available in insecure contexts), and only falls back to `Math.random()` if no `crypto` object exists at all. Covered by `test/uuid.test.mjs` (secure context, no `randomUUID`, no `crypto`, throwing `randomUUID`).
+
+---
+
 ## [1.2.0] - 2026-10-22
 
 ### Added

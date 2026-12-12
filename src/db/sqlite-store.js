@@ -14,6 +14,40 @@ export const DEFAULT_BLOCKS = Object.freeze([
 ].map(Object.freeze));
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Generates a UUID v4 for a new NPC record.
+ *
+ * `crypto.randomUUID()` is only exposed in a SECURE CONTEXT (HTTPS or
+ * localhost). SillyTavern is commonly served over plain http on a LAN address
+ * (`http://192.168.x.x:8000`, a phone, a Termux box), where the method is
+ * simply undefined — creating an NPC then failed with
+ * `crypto.randomUUID is not a function`. `crypto.getRandomValues()` IS
+ * available in insecure contexts, so fall back to building the UUID by hand,
+ * and only drop to Math.random() if even that is missing.
+ * @returns {string}
+ */
+export function generateUuid() {
+    const c = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+    if (c && typeof c.randomUUID === 'function') {
+        try {
+            return c.randomUUID();
+        } catch {
+            // insecure context or exotic runtime — fall through to the manual path
+        }
+    }
+    const bytes = new Uint8Array(16);
+    if (c && typeof c.getRandomValues === 'function') {
+        c.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    // RFC 4122: version 4 + variant 10xx
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 const VALID_SCOPES = new Set(['chat', 'character', 'persona', 'global']);
 const TOMBSTONES_KEY = 'st_npc_tracker_tombstones';
 
@@ -327,7 +361,7 @@ function normalizeLink(l, fallbackTimestamp = Date.now()) {
  */
 export function createNpc(npcData = {}, links = []) {
     const now = Date.now();
-    const id = crypto.randomUUID();
+    const id = generateUuid();
 
     const blocks = npcData.blocks
         ? (Array.isArray(npcData.blocks) ? npcData.blocks : parseBlocks(npcData.blocks))
