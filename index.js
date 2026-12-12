@@ -21,6 +21,7 @@ import {
     exportDatabaseToJson,
     importDatabaseFromJson,
     saveDatabaseNow,
+    onNpcDataChanged,
 } from './src/db/sqlite-store.js';
 
 import {
@@ -32,6 +33,12 @@ import {
     IGNORE_CHAT_KEY,
     isChatIgnored,
 } from './src/injection.js';
+
+import {
+    refreshNpcMacros,
+    scheduleMacroRefresh,
+    getRegisteredNpcMacros,
+} from './src/macros.js';
 
 import {
     initEditorModal,
@@ -238,6 +245,9 @@ function onContextChanged() {
         refreshIgnoreChatCheckbox();
         syncPromptInjection(undefined, activeNpcs);
         updateDrawerStats(activeNpcs);
+        // scope membership is per chat/character/persona, so the macro KEY SET
+        // changes with the context even when no record changed
+        void refreshNpcMacros();
     } catch (err) {
         console.error('[NPC Tracker] Error updating prompt on context change:', err);
     }
@@ -443,6 +453,14 @@ async function renderSettingsDrawer(settings) {
         $(document).off('click', '#st_npc_injection_template_toggle').on('click', '#st_npc_injection_template_toggle', () => {
             const body = $('#st_npc_injection_template_body');
             const chevron = $('#st_npc_injection_chevron');
+            body.slideToggle(150);
+            const isOpen = body.is(':visible');
+            chevron.css('transform', isOpen ? 'rotate(90deg)' : 'rotate(0deg)');
+        });
+
+        $(document).off('click', '#st_npc_macro_toggle').on('click', '#st_npc_macro_toggle', () => {
+            const body = $('#st_npc_macro_body');
+            const chevron = $('#st_npc_macro_chevron');
             body.slideToggle(150);
             const isOpen = body.is(':visible');
             chevron.css('transform', isOpen ? 'rotate(90deg)' : 'rotate(0deg)');
@@ -971,6 +989,12 @@ if (typeof jQuery !== 'undefined') {
 
             await initDatabase();
 
+            // NPC fields as SillyTavern macros ({{npc_<name>_<field>}}).
+            // Registered from whatever is in scope right now, and re-registered
+            // whenever the bank changes (a new NPC adds keys).
+            onNpcDataChanged(scheduleMacroRefresh);
+            await refreshNpcMacros();
+
             // Initialize NPC Sheet Editor modal
             await initEditorModal(updateDrawerStats);
 
@@ -1001,6 +1025,8 @@ if (typeof jQuery !== 'undefined') {
                 getConnectionProfiles,
                 evaluateSettingAwareTriggers,
                 updateDrawerStats,
+                refreshNpcMacros,
+                getRegisteredNpcMacros,
             };
 
             // Wire Extensions UI Drawer into SillyTavern

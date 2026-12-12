@@ -9,6 +9,24 @@ This project follows a simple semantic versioning structure:
 
 ---
 
+## [1.3.0] - 2026-12-12
+
+### Added
+- **NPC field data as SillyTavern macros** (`src/macros.js`): the bank is no longer a write-only database whose only output is one injected block. Every NPC field is registered as a macro through `MacrosParser`, so it resolves wherever SillyTavern substitutes macros — character cards, system prompts, Quick Replies, other extensions.
+  - `{{npccount}}` — NPCs in the current scope.
+  - `{{npcnames}}` — their names, comma-separated.
+  - `{{npc_<name>}}` — one NPC's whole rendered sheet (block or template mode).
+  - `{{npc_<name>_<field>}}` — one field: `name`, `aliases`, `group`, `location`, `relationship`, and every block id/label including custom blocks.
+  - Names are slugified (lowercase, non-alphanumerics → `_`), matching is case-insensitive, and non-Latin names keep their characters for the legacy macro engine.
+  - Values are registered as functions, so a macro reads the live record at substitution time; the key set is rebuilt (debounced) whenever the bank changes or the chat/scope switches, via the new `onNpcDataChanged()` hook.
+  - Discoverability: a collapsed **Macros** panel in the settings drawer lists the syntax.
+- `test/macros.test.mjs` — 8 cases covering slugging, field/block resolution, sheet rendering, empty values, unnamed records and key grammar.
+
+### Fixed
+- Previously there was no way to reference a single NPC field from a prompt: the extension only rendered all scoped NPCs into its own injected block.
+
+---
+
 ## [1.2.1] - 2026-12-12
 
 ### Fixed

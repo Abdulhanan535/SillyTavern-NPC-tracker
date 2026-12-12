@@ -281,10 +281,39 @@ export async function initDatabase() {
     return true;
 }
 
+// ------------------------------------------------------------ change listeners
+// Consumers that mirror the bank elsewhere (the macro registry) need to know
+// when the record SET changed — a new/deleted/renamed NPC changes which macro
+// keys should exist. Field VALUE edits do not (macro values read live), but
+// they ride the same notification because it is one cheap callback.
+const changeListeners = new Set();
+
+/**
+ * Subscribes to bank mutations (create / update / delete / import / scope).
+ * @param {() => void} fn
+ * @returns {() => void} unsubscribe
+ */
+export function onNpcDataChanged(fn) {
+    if (typeof fn !== 'function') return () => {};
+    changeListeners.add(fn);
+    return () => changeListeners.delete(fn);
+}
+
+function notifyChanged() {
+    for (const fn of changeListeners) {
+        try {
+            fn();
+        } catch (err) {
+            console.debug('[NPC Tracker] change listener failed:', err);
+        }
+    }
+}
+
 /**
  * Schedules a debounced persistence write to localforage and server settings.
  */
 function scheduleSave() {
+    notifyChanged();
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
         saveDatabaseNow();

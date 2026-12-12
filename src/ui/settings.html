@@ -73,7 +73,22 @@
                 </div>
             </div>
 
-            <!-- Database Template & Presets Manager -->
+            <div class="st-npc-section st-npc-prompt-wrapper" style="margin-top: 6px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px;">
+                <div class="st-npc-prompt-toggle-header" id="st_npc_macro_toggle" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span><b><i class="fa-solid fa-chevron-right" id="st_npc_macro_chevron" style="margin-right: 6px; transition: transform 0.2s;"></i> Macros (use NPC data anywhere)</b></span>
+                    <span style="font-size: 0.8em; opacity: 0.7;">{{npc_…}}</span>
+                </div>
+                <div id="st_npc_macro_body" style="display: none; margin-top: 8px; font-size: 0.82em; opacity: 0.9; line-height: 1.6;">
+                    <div>Every NPC field is a macro, usable in the character card, system prompts, Quick Replies or any other prompt — not just this extension's block.</div>
+                    <div style="margin-top: 6px;"><code>{{npccount}}</code> — how many NPCs are in the current scope.</div>
+                    <div><code>{{npcnames}}</code> — their names, comma-separated.</div>
+                    <div><code>{{npc_mira_voss}}</code> — one NPC's whole rendered sheet.</div>
+                    <div><code>{{npc_mira_voss_appearance}}</code> — one field of one NPC.</div>
+                    <div style="margin-top: 6px; opacity: 0.8;">Names are slugified: lowercase, spaces and punctuation become <code>_</code>. “Mira Voss” → <code>mira_voss</code>. Matching is case-insensitive. Field tokens: <code>name</code>, <code>aliases</code>, <code>group</code>, <code>location</code>, <code>relationship</code>, plus every block id/label (<code>appearance</code>, <code>personality</code>, or a custom block such as <code>weapons</code>).</div>
+                    <div style="margin-top: 6px; opacity: 0.8;">Empty fields resolve to nothing. Only NPCs linked to the active chat/character/persona/global scope are exposed.</div>
+                </div>
+            </div>
+
             <div class="st-npc-section st-npc-prompt-wrapper" style="margin-top: 6px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px;">
                 <div class="st-npc-prompt-toggle-header" id="st_npc_preset_toggle" style="cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none;">
                     <span><b><i class="fa-solid fa-chevron-right" id="st_npc_preset_chevron" style="margin-right: 6px; transition: transform 0.2s;"></i> Database Template & Presets</b></span>

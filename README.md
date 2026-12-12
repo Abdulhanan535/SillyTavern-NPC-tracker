@@ -47,6 +47,12 @@ Do you love having recurring secondary characters in your stories? Tired of trac
 - **Setting-Aware Selective Injection:**
   - Optionally filters prompt injection based on the current scene setting (compound Place + NPC triggers).
   - Keeps your context window lean by only injecting NPCs when their location keywords, name, or aliases match the recent conversation.
+- **NPC Data as Macros:** every field is addressable from anywhere SillyTavern substitutes macros — character cards, system prompts, Quick Replies, other extensions' prompts:
+  - `{{npccount}}` — how many NPCs are in the current scope.
+  - `{{npcnames}}` — their names, comma-separated.
+  - `{{npc_mira_voss}}` — one NPC's whole rendered sheet.
+  - `{{npc_mira_voss_appearance}}` — one field of one NPC.
+  - Names are slugified (`Mira Voss` → `mira_voss`, case-insensitive matching); field tokens cover `name`, `aliases`, `group`, `location`, `relationship` and every block id/label, including custom blocks. Only NPCs linked to the active scope are exposed, and keys refresh when the chat changes or the bank is edited.
 - **Full Data Portability:** One-click JSON database export and import for seamless backups and sharing between devices.
 
 > [!NOTE]
