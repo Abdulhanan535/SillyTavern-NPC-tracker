@@ -93,6 +93,53 @@ test('macroModuleUrls - resolves ST macro modules from public/scripts', () => {
     ]);
 });
 
+test('buildNpcMacros - built-ins read the LIVE scope, not the registration snapshot', () => {
+    // Registered at boot, before any chat was open: the key set exists with an
+    // empty list, and it is never re-registered later.
+    const scope = [];
+    const defs = buildNpcMacros(scope, { npcs: () => scope });
+
+    assert.equal(defs.get('npccount').value(), '0');
+    assert.equal(defs.get('npcnames').value(), '');
+
+    scope.push(npc(), npc({ name: 'Jax', blocks: [] }));
+
+    assert.equal(defs.get('npccount').value(), '2');
+    assert.equal(defs.get('npcnames').value(), 'Mira Voss, Jax');
+
+    // the scope empties again (chat switch): no stale names survive
+    scope.length = 0;
+    assert.equal(defs.get('npcnames').value(), '');
+});
+
+test('buildNpcMacros - per-field values re-read the record by id', () => {
+    const record = npc();
+    const defs = buildNpcMacros([record], { npc: (id) => (id === record.id ? record : undefined) });
+
+    // registered before the edit
+    assert.equal(defs.get('npc_mira_voss_appearance').value(), 'Tall, grey eyes, scar on the jaw.');
+
+    record.blocks = record.blocks.map((b) =>
+        b.id === 'appearance' ? { ...b, value: 'Short, green eyes, no scar.' } : b,
+    );
+
+    assert.equal(defs.get('npc_mira_voss_appearance').value(), 'Short, green eyes, no scar.');
+    assert.match(defs.get('npc_mira_voss').value(), /Short, green eyes, no scar\./);
+});
+
+test('buildNpcMacros - a live lookup that throws falls back to the snapshot', () => {
+    const defs = buildNpcMacros([npc()], {
+        npcs: () => {
+            throw new Error('no context');
+        },
+        npc: () => {
+            throw new Error('no context');
+        },
+    });
+    assert.equal(defs.get('npcnames').value(), 'Mira Voss');
+    assert.equal(defs.get('npc_mira_voss_appearance').value(), 'Tall, grey eyes, scar on the jaw.');
+});
+
 test('buildNpcMacros - keys satisfy the macro identifier grammar', () => {
     const defs = buildNpcMacros([npc()]);
     for (const key of defs.keys()) {

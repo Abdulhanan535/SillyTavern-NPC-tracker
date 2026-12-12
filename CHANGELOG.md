@@ -9,6 +9,17 @@ This project follows a simple semantic versioning structure:
 
 ---
 
+## [1.3.2] - 2026-12-12
+
+### Fixed
+- **`{{npccount}}` / `{{npcnames}}` returned nothing** while per-NPC macros (`{{npc_elena_zainab}}`) worked. The built-ins were registered once at boot with the then-current list — usually empty, because no chat was open yet — and since the key was already registered the set was never rebuilt, so their value stayed frozen at "no NPCs". Every value now reads the **live** record at substitution time: the built-ins re-read `getActiveContextNpcs()` and each NPC macro re-reads its record by id, so a chat switch, a newly filed NPC or a field edit shows up without waiting for a re-registration. A lookup that throws falls back to the registration snapshot.
+- The key set is still rebuilt on store/chat changes; only the values became live (this also fixes field values serving stale text after an edit).
+
+### Tests
+- `test/macros.test.mjs` — 3 new cases: built-ins read the live scope (and empty again on a chat switch), per-field values follow a record edit, and a throwing lookup falls back safely. 62 tests total.
+
+---
+
 ## [1.3.1] - 2026-12-12
 
 ### Fixed

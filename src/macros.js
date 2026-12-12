@@ -17,15 +17,16 @@
  * becomes `mira_voss`. Matching is case-insensitive, so `{{npc_Mira_Voss_Name}}`
  * works too.
  *
- * Registration goes through MacrosParser, which ST bridges into the new macro
- * engine internally — so this works with both the legacy and the experimental
- * macro engine, on every ST version that has ever shipped the deprecation
- * shim. Values are registered as FUNCTIONS, so a field is read at substitution
- * time; the key set is rebuilt whenever the store changes or the chat switches
- * (scope membership is per-chat/character/persona).
+ * Registration goes through SillyTavern's macro registry (the current
+ * `macros.registry`, falling back to the legacy `MacrosParser` that ST bridges
+ * into it), so this works on both engines. Values are registered as FUNCTIONS
+ * and re-read the live record, so neither a chat switch nor a field edit can
+ * leave a macro serving a stale snapshot; the KEY SET is rebuilt whenever the
+ * store changes or the chat switches (scope membership is per-chat/character/
+ * persona).
  */
 
-import { getActiveContextNpcs } from './db/sqlite-store.js';
+import { getActiveContextNpcs, getNpcById } from './db/sqlite-store.js';
 import { renderNpcSheet } from './injection.js';
 
 /** Macro name prefix for per-NPC keys. Built-ins use the unprefixed `npc*`. */
@@ -85,25 +86,63 @@ export function npcFieldValues(npc) {
 }
 
 /**
+ * Keeps only records that can be addressed as a macro (a non-blank name).
+ * @param {unknown} npcs
+ * @returns {Array<Object>}
+ */
+function namedNpcs(npcs) {
+    return Array.isArray(npcs) ? npcs.filter((n) => n && String(n.name ?? '').trim()) : [];
+}
+
+/**
  * Builds the macro definitions for a list of (already scope-filtered) NPCs.
+ *
+ * The list decides the KEY SET (which macros exist right now); values are read
+ * through `live` at substitution time so a macro never serves a snapshot taken
+ * when it was registered. That distinction is load-bearing: `npccount` /
+ * `npcnames` used to close over the boot-time list (empty, because no chat was
+ * open yet), and because the key was already registered they were never rebuilt
+ * — so they answered "nothing" forever while per-NPC keys registered later
+ * worked. Field edits had the same shape of staleness, only quieter.
+ *
  * Pure so it can be tested without a SillyTavern context; the caller supplies
- * the NPC list it wants exposed.
+ * the NPC list it wants exposed and, optionally, how to re-read it.
  *
  * @param {Array<Object>} npcs
+ * @param {{npcs?: () => Array<Object>, npc?: (id: string) => Object|undefined}} [live]
  * @returns {Map<string, {description: string, value: () => string}>}
  */
-export function buildNpcMacros(npcs) {
-    const list = Array.isArray(npcs) ? npcs.filter((n) => n && String(n.name ?? '').trim()) : [];
+export function buildNpcMacros(npcs, live = {}) {
+    const list = namedNpcs(npcs);
+    /** The current scope, re-read on every substitution when available. */
+    const liveList = () => {
+        if (typeof live.npcs !== 'function') return list;
+        try {
+            return namedNpcs(live.npcs());
+        } catch {
+            return list;
+        }
+    };
+    /** The freshest copy of one record, by id — so field edits are picked up. */
+    const liveRecord = (npc) => {
+        if (typeof live.npc !== 'function' || !npc?.id) return npc;
+        try {
+            return live.npc(npc.id) ?? npc;
+        } catch {
+            return npc;
+        }
+    };
+
     /** @type {Map<string, {description: string, value: () => string}>} */
     const defs = new Map();
 
     defs.set('npccount', {
         description: 'NPC Tracker: number of NPCs in the current scope',
-        value: () => String(list.length),
+        value: () => String(liveList().length),
     });
     defs.set('npcnames', {
         description: 'NPC Tracker: names of the NPCs in the current scope',
-        value: () => list.map((n) => String(n.name).trim()).join(', '),
+        value: () => liveList().map((n) => String(n.name).trim()).join(', '),
     });
 
     for (const npc of list) {
@@ -112,13 +151,13 @@ export function buildNpcMacros(npcs) {
 
         defs.set(`${KEY_PREFIX}${slug}`, {
             description: `NPC Tracker: ${npc.name} (full sheet)`,
-            value: () => renderNpcSheet(npc),
+            value: () => renderNpcSheet(liveRecord(npc)),
         });
 
-        for (const [field, text] of npcFieldValues(npc)) {
+        for (const field of npcFieldValues(npc).keys()) {
             defs.set(`${KEY_PREFIX}${slug}_${field}`, {
                 description: `NPC Tracker: ${npc.name} — ${field}`,
-                value: () => text,
+                value: () => npcFieldValues(liveRecord(npc)).get(field) ?? '',
             });
         }
     }
@@ -227,7 +266,13 @@ export async function refreshNpcMacros() {
     const reg = await loadBackend();
     if (!reg) return;
 
-    const defs = buildNpcMacros(getActiveContextNpcs());
+    // Key set from the CURRENT scope; values re-read the store at substitution
+    // time, so an NPC filed (or a field edited) after this registration still
+    // resolves correctly without waiting for a re-registration.
+    const defs = buildNpcMacros(getActiveContextNpcs(), {
+        npcs: getActiveContextNpcs,
+        npc: getNpcById,
+    });
 
     for (const key of Array.from(registeredKeys)) {
         if (!defs.has(key)) {
