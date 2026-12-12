@@ -9,6 +9,19 @@ This project follows a simple semantic versioning structure:
 
 ---
 
+## [1.3.1] - 2026-12-12
+
+### Fixed
+- **Macro registry failed to load** ("Loading module from …/scripts/scripts/macros.js was blocked because of a disallowed MIME type (text/html)"): the relative path carried one `scripts/` segment too many, so the static server answered with its HTML 404 page and the dynamic import was refused. The module URL now resolves from `src/` to `public/scripts/` correctly.
+- The loader tries the current engine first (`public/scripts/macros/macro-system.js` → `macros.registry.registerMacro`) and falls back to the legacy `public/scripts/macros.js` (`MacrosParser`) for older SillyTavern builds.
+- A failed lookup is no longer cached forever: the resolver retries (cheap — the browser caches the module) so macros start working once the page is fully booted.
+- Non-ASCII keys refused by the experimental macro engine are remembered instead of being retried (and logged) on every refresh.
+
+### Tests
+- `test/macros.test.mjs` — added `macroModuleUrls` resolution case (59 tests total).
+
+---
+
 ## [1.3.0] - 2026-12-12
 
 ### Added

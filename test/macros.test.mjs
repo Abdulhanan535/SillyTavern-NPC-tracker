@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNpcMacros, npcFieldValues, npcSlug } from '../src/macros.js';
+import { buildNpcMacros, macroModuleUrls, npcFieldValues, npcSlug } from '../src/macros.js';
 
 const npc = (over = {}) => ({
     id: 'n1',
@@ -83,6 +83,14 @@ test('buildNpcMacros - unnamed NPCs are skipped, empty store is safe', () => {
     assert.equal(defs.has('npc_'), false);
     assert.equal(buildNpcMacros([]).get('npccount').value(), '0');
     assert.equal(buildNpcMacros(null).get('npcnames').value(), '');
+});
+
+test('macroModuleUrls - resolves ST macro modules from public/scripts', () => {
+    const base = 'http://localhost:8000/scripts/extensions/third-party/SillyTavern-NPC-tracker/src/macros.js';
+    assert.deepEqual(macroModuleUrls(base), [
+        'http://localhost:8000/scripts/macros/macro-system.js',
+        'http://localhost:8000/scripts/macros.js',
+    ]);
 });
 
 test('buildNpcMacros - keys satisfy the macro identifier grammar', () => {
