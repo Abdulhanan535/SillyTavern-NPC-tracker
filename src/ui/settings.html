@@ -82,10 +82,12 @@
                     <div>Every NPC field is a macro, usable in the character card, system prompts, Quick Replies or any other prompt — not just this extension's block.</div>
                     <div style="margin-top: 6px;"><code>{{npccount}}</code> — how many NPCs are in the current scope.</div>
                     <div><code>{{npcnames}}</code> — their names, comma-separated.</div>
-                    <div><code>{{npc_mira_voss}}</code> — one NPC's whole rendered sheet.</div>
+                    <div style="margin-top: 6px;"><code>{{npc_active_appearance}}</code> — <b>that field for every NPC in scope</b>, one per line as <code>Name: value</code>. Works for any field token below (e.g. <code>{{npc_active_personality}}</code>, <code>{{npc_active_weapons}}</code>).</div>
+                    <div><code>{{npc_active}}</code> — every NPC's whole rendered sheet.</div>
+                    <div style="margin-top: 6px;"><code>{{npc_mira_voss}}</code> — one NPC's whole rendered sheet.</div>
                     <div><code>{{npc_mira_voss_appearance}}</code> — one field of one NPC.</div>
-                    <div style="margin-top: 6px; opacity: 0.8;">Names are slugified: lowercase, spaces and punctuation become <code>_</code>. “Mira Voss” → <code>mira_voss</code>. Matching is case-insensitive. Field tokens: <code>name</code>, <code>aliases</code>, <code>group</code>, <code>location</code>, <code>relationship</code>, plus every block id/label (<code>appearance</code>, <code>personality</code>, or a custom block such as <code>weapons</code>).</div>
-                    <div style="margin-top: 6px; opacity: 0.8;">Empty fields resolve to nothing. Only NPCs linked to the active chat/character/persona/global scope are exposed.</div>
+                    <div style="margin-top: 6px; opacity: 0.8;">Names are slugified: lowercase, spaces and punctuation become <code>_</code>. “Mira Voss” → <code>mira_voss</code>. Matching is case-insensitive. Field tokens: <code>name</code>, <code>aliases</code>, <code>group</code>, <code>location</code>, <code>relationship</code>, plus every block id/label (<code>appearance</code>, <code>personality</code>, or a custom block such as <code>weapons</code>). <code>{{npc_active_…}}</code> / <code>{{npc_actives_…}}</code> are interchangeable.</div>
+                    <div style="margin-top: 6px; opacity: 0.8;">Empty fields resolve to nothing. Only NPCs linked to the active chat/character/persona/global scope are exposed. A field nobody in scope has is not registered at all, so a typo stays visible as literal text instead of silently blanking.</div>
                 </div>
             </div>
 

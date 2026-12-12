@@ -9,6 +9,24 @@ This project follows a simple semantic versioning structure:
 
 ---
 
+## [1.4.0] - 2026-12-12
+
+### Added
+- **Scope-wide field macros** — you no longer have to name the NPC to reach a field:
+  - `{{npc_active_appearance}}` — `appearance` for every NPC in the current scope, one per line as `Name: value`.
+  - The same for any field token: `{{npc_active_personality}}`, `{{npc_active_relationship}}`, `{{npc_active_weapons}}`, … (union of the fields the scope actually has).
+  - `{{npc_active}}` — every NPC's whole rendered sheet, blank-line separated.
+  - `{{npc_active_name}}` degrades to the plain name list (same text as `{{npcnames}}`), because `Name: Name` is noise.
+  - `{{npc_actives_…}}` (plural) is accepted as an alias, as are the common misspellings `apperance` / `apearance` / `personallity`.
+  - A field nobody in scope has is **not registered**, so a typo stays visible as literal text instead of silently rendering blank.
+  - Aggregate keys are registered first and per-NPC keys never overwrite them, so an NPC literally named “Active” cannot shadow `{{npc_active_appearance}}`.
+- Values are live, like the rest: a newly filed NPC or an edited field shows up in the aggregate without a reload.
+
+### Tests
+- `test/macros.test.mjs` — 5 new cases (aggregate rendering, aliases/misspellings, whole-scope sheets, live scope + absent-field omission, name-collision safety). 67 tests total.
+
+---
+
 ## [1.3.2] - 2026-12-12
 
 ### Fixed

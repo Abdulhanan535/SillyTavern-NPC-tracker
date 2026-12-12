@@ -140,6 +140,82 @@ test('buildNpcMacros - a live lookup that throws falls back to the snapshot', ()
     assert.equal(defs.get('npc_mira_voss_appearance').value(), 'Tall, grey eyes, scar on the jaw.');
 });
 
+test('buildNpcMacros - scope-wide field aggregates', () => {
+    const second = npc({
+        id: 'n2',
+        name: 'Jax',
+        aliases: '',
+        group_name: 'Dock Crew',
+        location_keywords: 'Pier 9',
+        relationship_summary: 'Owes Mira a favour.',
+        blocks: [
+            { id: 'appearance', label: 'Appearance', value: 'Wiry, sunburnt, missing a tooth.' },
+            { id: 'custom_weapons', label: 'Weapons', value: 'A length of chain.' },
+        ],
+    });
+    const defs = buildNpcMacros([npc(), second]);
+
+    assert.equal(
+        defs.get('npc_active_appearance').value(),
+        'Mira Voss: Tall, grey eyes, scar on the jaw.\nJax: Wiry, sunburnt, missing a tooth.',
+    );
+    assert.equal(defs.get('npc_active_location').value(), 'Mira Voss: R&D floor, Level 4\nJax: Pier 9');
+    assert.equal(defs.get('npc_active_relationship').value(), 'Mira Voss: Cautious ally.\nJax: Owes Mira a favour.');
+    assert.equal(defs.get('npc_active_weapons').value(), 'Mira Voss: Cutlass and twin flintlocks.\nJax: A length of chain.');
+
+    // `name` degrades to the plain list instead of "Name: Name"
+    assert.equal(defs.get('npc_active_name').value(), 'Mira Voss, Jax');
+});
+
+test('buildNpcMacros - aggregate aliases: plural prefix and common misspellings', () => {
+    const defs = buildNpcMacros([npc()]);
+    for (const key of [
+        'npc_active_appearance',
+        'npc_actives_appearance',
+        'npc_active_apperance',
+        'npc_actives_apperance',
+        'npc_active_apearance',
+        'npc_active_personallity',
+    ]) {
+        assert.ok(defs.has(key), `missing aggregate alias: ${key}`);
+    }
+    assert.equal(defs.get('npc_actives_apperance').value(), defs.get('npc_active_appearance').value());
+    assert.equal(defs.get('npc_active_personallity').value(), 'Mira Voss: Blunt, patient with machines.');
+});
+
+test('buildNpcMacros - {{npc_active}} renders every sheet', () => {
+    const value = buildNpcMacros([npc(), npc({ name: 'Jax', blocks: [] })]).get('npc_active').value();
+    assert.match(value, /### NPC: Mira Voss/);
+    assert.match(value, /### NPC: Jax/);
+    assert.equal(buildNpcMacros([]).get('npc_actives').value(), '');
+});
+
+test('buildNpcMacros - aggregates follow the live scope and are not registered for absent fields', () => {
+    const scope = [npc({ blocks: [{ id: 'appearance', label: 'Appearance', value: 'Scarred.' }] })];
+    const defs = buildNpcMacros(scope, { npcs: () => scope });
+
+    assert.equal(defs.get('npc_active_appearance').value(), 'Mira Voss: Scarred.');
+    scope.push(npc({ name: 'Jax', blocks: [{ id: 'appearance', label: 'Appearance', value: 'Sunburnt.' }] }));
+    assert.equal(defs.get('npc_active_appearance').value(), 'Mira Voss: Scarred.\nJax: Sunburnt.');
+
+    // nobody in scope has a weapons block, so the key does not exist at all
+    assert.equal(defs.has('npc_active_weapons'), false);
+});
+
+test('buildNpcMacros - an NPC named "Active" cannot shadow the aggregate keys', () => {
+    const defs = buildNpcMacros([
+        { id: 'n9', name: 'Active', blocks: [{ id: 'appearance', label: 'Appearance', value: 'Impostor.' }] },
+        npc(),
+    ]);
+    // aggregate wins: it reports BOTH NPCs
+    assert.equal(
+        defs.get('npc_active_appearance').value(),
+        'Active: Impostor.\nMira Voss: Tall, grey eyes, scar on the jaw.',
+    );
+    // and the impostor is still reachable by its own name
+    assert.equal(defs.get('npc_active_appearance').value().includes('Mira Voss'), true);
+});
+
 test('buildNpcMacros - keys satisfy the macro identifier grammar', () => {
     const defs = buildNpcMacros([npc()]);
     for (const key of defs.keys()) {

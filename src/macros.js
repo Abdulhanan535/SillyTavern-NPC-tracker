@@ -9,6 +9,8 @@
  *
  *   {{npccount}}                     number of NPCs in the current scope
  *   {{npcnames}}                     their names, comma-separated
+ *   {{npc_active_<field>}}           that field for EVERY NPC in scope
+ *   {{npc_active}}                   every NPC's whole rendered sheet
  *   {{npc_mira_voss}}                one NPC's whole rendered sheet
  *   {{npc_mira_voss_appearance}}     one field of one NPC
  *
@@ -95,6 +97,47 @@ function namedNpcs(npcs) {
 }
 
 /**
+ * Aggregate (scope-wide) macro prefixes: `{{npc_active_appearance}}`. Two
+ * spellings because people write both; both resolve to the same field.
+ */
+const AGGREGATE_PREFIXES = ['npc_active_', 'npc_actives_'];
+
+/**
+ * Field tokens people commonly mistype, mapped to the real token. Registered
+ * as extra keys, never as a rename of the canonical one.
+ */
+const FIELD_TOKEN_ALIASES = {
+    apperance: 'appearance',
+    apearance: 'appearance',
+    personallity: 'personality',
+};
+
+/**
+ * Renders one field for EVERY NPC in scope — `Name: value`, one NPC per line.
+ * A multi-line value keeps its own line breaks under the prefix, which reads
+ * as a continuation of that NPC's entry.
+ *
+ * `name` is special-cased: `Name: Name` is noise, so it degrades to the plain
+ * comma-separated list (same text as `{{npcnames}}`).
+ *
+ * @param {Array<Object>} records
+ * @param {string} field
+ * @returns {string}
+ */
+function renderActiveField(records, field) {
+    if (field === 'name') {
+        return records.map((n) => String(n.name).trim()).join(', ');
+    }
+    const lines = [];
+    for (const npc of records) {
+        const text = npcFieldValues(npc).get(field) ?? '';
+        if (!text) continue;
+        lines.push(`${String(npc.name).trim()}: ${text}`);
+    }
+    return lines.join('\n');
+}
+
+/**
  * Builds the macro definitions for a list of (already scope-filtered) NPCs.
  *
  * The list decides the KEY SET (which macros exist right now); values are read
@@ -104,6 +147,14 @@ function namedNpcs(npcs) {
  * open yet), and because the key was already registered they were never rebuilt
  * — so they answered "nothing" forever while per-NPC keys registered later
  * worked. Field edits had the same shape of staleness, only quieter.
+ *
+ * Three families of keys:
+ *   {{npccount}} / {{npcnames}}          scope summary
+ *   {{npc_active_<field>}}               that field for EVERY NPC in scope
+ *   {{npc_<name>[_<field>]}}             one NPC (sheet / single field)
+ *
+ * Aggregate keys are written first and per-NPC keys never overwrite them, so an
+ * NPC literally named "Active" cannot shadow `{{npc_active_appearance}}`.
  *
  * Pure so it can be tested without a SillyTavern context; the caller supplies
  * the NPC list it wants exposed and, optionally, how to re-read it.
@@ -145,17 +196,63 @@ export function buildNpcMacros(npcs, live = {}) {
         value: () => liveList().map((n) => String(n.name).trim()).join(', '),
     });
 
+    // ---- scope-wide field aggregates -------------------------------------
+    // The union of fields present across the scope decides which aggregate keys
+    // exist. A field nobody in scope has a value for is not registered, so a
+    // typo'd field name is distinguishable from an empty one.
+    const aggregateFields = new Set();
+    for (const npc of list) {
+        for (const [field, text] of npcFieldValues(npc)) {
+            if (!text && field !== 'name') continue;
+            aggregateFields.add(field);
+        }
+    }
+
+    defs.set('npc_active', {
+        description: 'NPC Tracker: every NPC in scope (full sheets)',
+        value: () => liveList().map((n) => renderNpcSheet(n)).join('\n\n'),
+    });
+    defs.set('npc_actives', {
+        description: 'NPC Tracker: every NPC in scope (full sheets)',
+        value: () => liveList().map((n) => renderNpcSheet(n)).join('\n\n'),
+    });
+
+    for (const field of aggregateFields) {
+        const misspellings = Object.entries(FIELD_TOKEN_ALIASES)
+            .filter(([, canonical]) => canonical === field)
+            .map(([typo]) => typo);
+        const spellings = new Set([field, ...misspellings]);
+        for (const spelling of spellings) {
+            for (const prefix of AGGREGATE_PREFIXES) {
+                const key = `${prefix}${spelling}`;
+                if (defs.has(key)) continue;
+                defs.set(key, {
+                    description: `NPC Tracker: ${spelling} of every NPC in scope`,
+                    value: () => renderActiveField(liveList(), field),
+                });
+            }
+        }
+    }
+
+    // ---- per-NPC keys -----------------------------------------------------
+    // `setIfFree`: aggregates (and earlier NPCs) win a collision — a macro must
+    // mean one thing, and the scope-wide meaning is the more useful one.
+    const setIfFree = (key, def) => {
+        if (defs.has(key)) return;
+        defs.set(key, def);
+    };
+
     for (const npc of list) {
         const slug = npcSlug(npc.name);
         if (!slug) continue;
 
-        defs.set(`${KEY_PREFIX}${slug}`, {
+        setIfFree(`${KEY_PREFIX}${slug}`, {
             description: `NPC Tracker: ${npc.name} (full sheet)`,
             value: () => renderNpcSheet(liveRecord(npc)),
         });
 
         for (const field of npcFieldValues(npc).keys()) {
-            defs.set(`${KEY_PREFIX}${slug}_${field}`, {
+            setIfFree(`${KEY_PREFIX}${slug}_${field}`, {
                 description: `NPC Tracker: ${npc.name} — ${field}`,
                 value: () => npcFieldValues(liveRecord(npc)).get(field) ?? '',
             });

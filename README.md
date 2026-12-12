@@ -50,6 +50,8 @@ Do you love having recurring secondary characters in your stories? Tired of trac
 - **NPC Data as Macros:** every field is addressable from anywhere SillyTavern substitutes macros — character cards, system prompts, Quick Replies, other extensions' prompts:
   - `{{npccount}}` — how many NPCs are in the current scope.
   - `{{npcnames}}` — their names, comma-separated.
+  - `{{npc_active_appearance}}` — that field for **every** NPC in scope, one per line as `Name: value` (any field token works: `{{npc_active_personality}}`, `{{npc_active_weapons}}`, …).
+  - `{{npc_active}}` — every NPC's whole rendered sheet.
   - `{{npc_mira_voss}}` — one NPC's whole rendered sheet.
   - `{{npc_mira_voss_appearance}}` — one field of one NPC.
   - Names are slugified (`Mira Voss` → `mira_voss`, case-insensitive matching); field tokens cover `name`, `aliases`, `group`, `location`, `relationship` and every block id/label, including custom blocks. Only NPCs linked to the active scope are exposed, and keys refresh when the chat changes or the bank is edited.
